@@ -1,0 +1,17 @@
+mysql/
+
+**/vendor/
+**/RestRequest/
+node_modules/
+
+
+# Credenciales (no se deben subir)
+.env
+**/.env
+db_password.txt
+
+# Builds
+**/dist/
+**/.angular/
+Presentation/android/app/build/
+Presentation/android/.gradle/

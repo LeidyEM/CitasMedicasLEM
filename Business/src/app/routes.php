@@ -1,6 +1,7 @@
 <?php
 namespace App\controllers;
 
+use App\Middleware\RoleMiddleware;
 use Slim\Routing\RouteCollectorProxy;
 
 $app->group('/api', function(RouteCollectorProxy $api) {
@@ -15,18 +16,19 @@ $app->group('/api', function(RouteCollectorProxy $api) {
         $endpoint->post('', Medico::class . ':create');
         $endpoint->put('/{id}', Medico::class . ':update');
         $endpoint->delete('/{id}', Medico::class . ':delete');
-    });
+    })->add(new RoleMiddleware([1])); //Solo Admin gestiona médicos
     $api->group('/pacientes', function(RouteCollectorProxy $endpoint) {
         $endpoint->get('[/{id}]', Paciente::class . ':read');
         $endpoint->get('/filter/{offset}/{limit}', Paciente::class . ':filter');
         $endpoint->post('', Paciente::class . ':create');
         $endpoint->put('/{id}', Paciente::class . ':update');
         $endpoint->delete('/{id}', Paciente::class . ':delete');
-    });
+    })->add(new RoleMiddleware([1])); //Solo Admin gestiona pacientes (RF-04)
     $api->group('/citas', function(RouteCollectorProxy $endpoint) {
         $endpoint->get('/paciente/{id}', Citas::class . ':readPaciente');
         $endpoint->get('/medico/{id}', Citas::class . ':readMedico');
-        $endpoint->post('', Citas::class . ':create');
-        $endpoint->put('/{id}', Citas::class . ':update');
+        $endpoint->post('', Citas::class . ':create')->add(new RoleMiddleware([1])); //Solo Admin
+        $endpoint->put('/{id}', Citas::class . ':update')->add(new RoleMiddleware([1])); //Solo Admin
     });
+
 });

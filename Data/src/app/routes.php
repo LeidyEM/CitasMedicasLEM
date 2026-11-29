@@ -39,6 +39,8 @@ $app->group('/api', function(RouteCollectorProxy $api) {
     });
     $api->group('/citas', function(RouteCollectorProxy $endpoint) {
         $endpoint->get('/filter/{offset}/{limit}', Citas::class . ':filter');
+        $endpoint->get('/mis-citas/{usuario_id}', Citas::class . ':readMisCitas');
+        $endpoint->get('/{id}', Citas::class . ':read');        
         $endpoint->get('/paciente/{id}', Citas::class . ':readPaciente');
         $endpoint->get('/medico/{id}', Citas::class . ':readMedico');
         $endpoint->post('', Citas::class . ':create');

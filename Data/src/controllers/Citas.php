@@ -77,6 +77,53 @@ class Citas
         return $this->json($response, ['data' => $citas], $status);
     }
 
+    public function read(Request $request, Response $response, array $args): Response
+    {
+        $this->container->get('eloquent');
+        $cita = CitasModel::query()
+            ->select([
+                'citas.id',
+                'citas.paciente_id',
+                'pacientes.usuario_id as paciente_usuario_id',
+                'citas.medico_id',
+                'medicos.usuario_id as medico_usuario_id',
+                'citas.fecha_hora',
+                'citas.estado',
+                'citas.motivo',
+            ])
+            ->join('pacientes', 'citas.paciente_id', '=', 'pacientes.id')
+            ->join('medicos', 'citas.medico_id', '=', 'medicos.id')
+            ->find($args['id'] ?? null);
+
+        if ($cita === null) {
+            return $this->json($response, ['error' => 'Cita no encontrada.'], 404);
+        }
+
+        return $this->json($response, ['data' => $cita->toArray()], 200);
+    }
+
+    public function readMisCitas(Request $request, Response $response, array $args): Response
+    {
+        $userId = $args['usuario_id'] ?? null;
+
+        $eloquent = $this->container->get('eloquent');
+
+        // Resolver el medico_id o paciente_id a partir del usuario_id del token
+        $doctorId = $eloquent->table('medicos')->where('usuario_id', $userId)->value('id');
+        if ($doctorId !== null) {
+            $citas = $eloquent->connection()->select('CALL sp_obtener_citas_medico(?)', [$doctorId]);
+            return $this->json($response, ['data' => $citas], 200);
+        }
+
+        $patientId = $eloquent->table('pacientes')->where('usuario_id', $userId)->value('id');
+        if ($patientId !== null) {
+            $citas = $eloquent->connection()->select('CALL sp_obtener_citas_paciente(?)', [$patientId]);
+            return $this->json($response, ['data' => $citas], 200);
+        }
+
+        return $this->json($response, ['error' => 'El usuario no tiene un médico o paciente asociado.'], 404);
+    }
+
     public function filter(Request $request, Response $response, array $args): Response
     {
         $this->container->get('eloquent');

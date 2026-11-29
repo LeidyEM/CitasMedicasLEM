@@ -189,6 +189,76 @@ class Citas
         return $this->json($response, ['data' => $cita->toArray()], 200);
     }
 
+
+    public function cancel(Request $request, Response $response, array $args): Response
+    {
+        $this->container->get('eloquent');
+        $cita = CitasModel::find($args['id'] ?? null);
+        if ($cita === null) {
+            return $this->json($response, ['error' => 'Cita no encontrada.'], 404);
+        }
+
+        // RN-04: solo las citas Programada se pueden cancelar
+        if ($cita->estado !== 'Programada') {
+            return $this->json($response, ['error' => 'Solo se pueden cancelar citas en estado Programada.'], 409);
+        }
+
+        $cita->estado = 'Cancelada';
+        $cita->save();
+
+        return $this->json($response, ['data' => $cita->toArray()], 200);
+    }
+
+    public function updateEstado(Request $request, Response $response, array $args): Response
+    {
+        $this->container->get('eloquent');
+        $cita = CitasModel::find($args['id'] ?? null);
+        if ($cita === null) {
+            return $this->json($response, ['error' => 'Cita no encontrada.'], 404);
+        }
+
+        $data = $request->getParsedBody();
+        $data = is_array($data) ? $data : [];
+        $status = trim((string) ($data['estado'] ?? ''));
+
+        if (!in_array($status, ['Completada', 'Cancelada'], true)) {
+            return $this->json($response, ['error' => 'El estado debe ser Completada o Cancelada.'], 422);
+        }
+
+        // RN-04, una cita Cancelada o Completada no cambia de estado
+        if ($cita->estado !== 'Programada') {
+            return $this->json($response, ['error' => 'Solo se puede cambiar el estado de citas en estado Programada.'], 409);
+        }
+
+        // RN-05, una cita no se puede marcar como atendida antes de su fecha y hora
+        if ($status === 'Completada' && strtotime((string) $cita->fecha_hora) > time()) {
+            return $this->json($response, ['error' => 'No se puede marcar como atendida una cita antes de su fecha y hora.'], 409);
+        }
+
+        $cita->estado = $status;
+        $cita->save();
+
+        return $this->json($response, ['data' => $cita->toArray()], 200);
+    }
+
+    public function delete(Request $request, Response $response, array $args): Response
+    {
+        $this->container->get('eloquent');
+        $cita = CitasModel::find($args['id'] ?? null);
+        if ($cita === null) {
+            return $this->json($response, ['error' => 'Cita no encontrada.'], 404);
+        }
+
+        // RN-07, solo se eliminan citas Cancelada; las Completada son historial
+        if ($cita->estado !== 'Cancelada') {
+            return $this->json($response, ['error' => 'Solo se pueden eliminar citas en estado Cancelada.'], 409);
+        }
+
+        $cita->delete();
+
+        return $this->json($response, ['message' => 'Cita eliminada exitosamente.'], 200);
+    }
+
     // 1062 = violación de índice único (uq_cita_medico_horario)
     private function esDuplicado(QueryException $exception): bool
     {

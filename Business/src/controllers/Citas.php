@@ -28,6 +28,35 @@ final class Citas
         return $this->readById($response, $args['id'] ?? null, 'medico_id', 'citas/medico/');
     }
 
+    public function filter(Request $request, Response $response, array $args): Response
+    {
+        try {
+            $path = 'citas/filter/' . rawurlencode((string) $args['offset']) . '/' . rawurlencode((string) $args['limit']);
+            $upstream = $this->container->get(DataService::class)->get($path, $request->getQueryParams());
+            return $this->proxyResponse($response, $upstream);
+        } catch (ConnectException) {
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
+        } catch (RequestException) {
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
+        }
+    }
+
+    public function readMisCitas(Request $request, Response $response, array $args): Response
+    {
+        // El usuario se toma del token (sub), no de la URL, para que nadie pida citas ajenas
+        $token = (array) $request->getAttribute('token', []);
+        $userId = (string) ($token['sub'] ?? '');
+
+        try {
+            $upstream = $this->container->get(DataService::class)->get('citas/mis-citas/' . rawurlencode($userId));
+            return $this->proxyResponse($response, $upstream);
+        } catch (ConnectException) {
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
+        } catch (RequestException) {
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
+        }
+    }
+
     public function create(Request $request, Response $response, array $args): Response
     {
         $body = $this->readBody($request);

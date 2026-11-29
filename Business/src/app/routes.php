@@ -32,6 +32,7 @@ $app->group('/api', function(RouteCollectorProxy $api) {
         $endpoint->post('', Citas::class . ':create')->add(new RoleMiddleware([1])); //Solo para el Admin
         $endpoint->put('/{id}', Citas::class . ':update')->add(new RoleMiddleware([1])); //Solo para el Admin
         $endpoint->patch('/cancel/{id}', Citas::class . ':cancel')->add(new RoleMiddleware([1, 3])); // Para el Admin y Paciente dueño (RF-02)
+        $endpoint->patch('/estado/{id}', Citas::class . ':updateEstado')->add(new RoleMiddleware([1, 2])); //Para el Admin y Médico dueño
     });
 
 });

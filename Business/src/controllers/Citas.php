@@ -134,6 +134,11 @@ final class Citas
             }
             $cita = json_decode((string) $upstream->getBody(), true)['data'] ?? [];
 
+            // RN-04, solo las citas Programada se pueden cancelar
+            if (($cita['estado'] ?? '') !== 'Programada') {
+                return $this->json($response, ['error' => 'Solo se pueden cancelar citas en estado Programada.'], 409);
+            }
+
             if ($rolId === 3) {
                 // CA-4, un paciente solo puede cancelar sus propias citas
                 if ((int) ($cita['paciente_usuario_id'] ?? 0) !== $userId) {
@@ -160,6 +165,73 @@ final class Citas
             return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
         }
     }
+
+    public function updateEstado(Request $request, Response $response, array $args): Response
+    {
+        $validator = new CitasValidator();
+        $id = $args['id'] ?? null;
+        $idErrors = $validator->validateId($id);
+        if ($idErrors !== []) {
+            return $this->json($response, ['errors' => $idErrors], 422);
+        }        
+
+        $body = $this->readBody($request);
+        $data = json_decode($body, true);
+        if (!is_array($data) || json_last_error() !== JSON_ERROR_NONE) {
+            return $this->json($response, ['errors' => ['body' => 'Debe enviar un objeto JSON válido.']], 422);
+        }  
+        
+        $errors = $validator->validateEstado($data);
+        if ($errors !== []) {
+            return $this->json($response, ['errors' => $errors], 422);
+        }
+        
+        $token = (array) $request->getAttribute('token', []);
+        $userId = (int) ($token['sub'] ?? 0);
+        $rolId = (int) ($token['rol_id'] ?? 0);
+        
+        try {
+            $dataService = $this->container->get(DataService::class);
+
+            // Se consulta la cita para poder verificar el dueño, el estado y la fecha
+            $upstream = $dataService->get('citas/' . rawurlencode((string) $id));
+            if ($upstream->getStatusCode() !== 200) {
+                return $this->proxyResponse($response, $upstream);
+            }
+            $cita = json_decode((string) $upstream->getBody(), true)['data'] ?? [];
+        
+            if ($rolId === 2) {
+                // Un médico solo puede cambiar el estado de sus propias citas
+                if ((int) ($cita['medico_usuario_id'] ?? 0) !== $userId) {
+                    return $this->json($response, ['error' => 'No puede cambiar el estado de una cita de otro médico.'], 403);
+                }
+                // El médico solo puede marcar la cita como atendida (Completada)
+                if ($data['estado'] !== 'Completada') {
+                    return $this->json($response, ['error' => 'El médico solo puede marcar la cita como Completada.'], 403);
+                }
+            }
+            
+            // RN-04, una cita Cancelada o Completada no cambia de estado
+            if (($cita['estado'] ?? '') !== 'Programada') {
+                return $this->json($response, ['error' => 'Solo se puede cambiar el estado de citas en estado Programada.'], 409);
+            }
+            
+            // RN-05, una cita no se puede marcar como atendida antes de su fecha y hora
+            if ($data['estado'] === 'Completada' && strtotime((string) ($cita['fecha_hora'] ?? '')) > time()) {
+                return $this->json($response, ['error' => 'No se puede marcar como atendida una cita antes de su fecha y hora.'], 409);
+            }
+
+            $upstream = $dataService->patch(
+                'citas/estado/' . rawurlencode((string) $id),
+                json_encode(['estado' => $data['estado']], JSON_THROW_ON_ERROR)
+            );
+            return $this->proxyResponse($response, $upstream);
+        } catch (ConnectException) {
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
+        } catch (RequestException) {
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
+        }
+    }            
 
     private function readById(Response $response, mixed $id, string $field, string $path): Response
     {

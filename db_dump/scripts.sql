@@ -147,8 +147,35 @@ insert into especialidades (nombre) values ('Dermatología');
 insert into especialidades (nombre) values ('Pediatría');
 
 
--- insert into medicos (especialidad_id, nombre_completo, licencia, telefono) 
+-- Datos de prueba (usuarios y contraseñas en SUPUESTOS.md)
+-- Contraseñas guardadas con password_hash (PASSWORD_DEFAULT), igual que al crear desde la capa Data
+-- admin2026: Admin2026#  |  médicos: Medico2026#  |  pacientes: Paciente2026#
 
--- values (1, 'Dr. Juan Pérez', 'LIC12345', '555-1234'),
---        (2, 'Dra. María López', 'LIC67890', '555-5678'),
---       (3, 'Dr. Carlos Gómez', 'LIC54321', '555-9876');
+insert into usuarios (username, password, rol_id, activo) values ('admin2026', '$2y$10$MiWkpXccGoOJlJNhTgHq0.UJc6znzlDirXKqeXN1NqXqguiPjy4Oe', 1, 1);
+insert into usuarios (username, password, rol_id, activo) values ('robertochaves', '$2y$10$RFMWGvLBFqC9j64oTtrffe2MLqlnXLnXumeQWiaFLcfCPhN60B9/q', 2, 1);
+insert into usuarios (username, password, rol_id, activo) values ('danielasoto', '$2y$10$RFMWGvLBFqC9j64oTtrffe2MLqlnXLnXumeQWiaFLcfCPhN60B9/q', 2, 1);
+insert into usuarios (username, password, rol_id, activo) values ('valeriacampos', '$2y$10$0MxH35Xn.hEsYRg0Zd5lKeWia41jNyK9oaoBGd9AW6u1Nn65ZGiPW', 3, 1);
+insert into usuarios (username, password, rol_id, activo) values ('estebannavarro', '$2y$10$0MxH35Xn.hEsYRg0Zd5lKeWia41jNyK9oaoBGd9AW6u1Nn65ZGiPW', 3, 1);
+
+insert into administradores (usuario_id, nombre_completo) values (1, 'Gabriela Méndez Ulate');
+
+insert into medicos (usuario_id, especialidad_id, nombre_completo, licencia, telefono) values (2, 1, 'Roberto Chaves Arias', 'LIC-10001', '8888-1001');
+insert into medicos (usuario_id, especialidad_id, nombre_completo, licencia, telefono) values (3, 3, 'Daniela Soto Brenes', 'LIC-10002', '8888-1002');
+
+insert into pacientes (usuario_id, cedula, nombre_completo, fecha_nacimiento, telefono) values (4, '112340567', 'Valeria Campos Ruiz', '1995-04-12', '8777-2001');
+insert into pacientes (usuario_id, cedula, nombre_completo, fecha_nacimiento, telefono) values (5, '205670890', 'Esteban Navarro Leiva', '1988-09-30', '8777-2002');
+
+-- Citas en diferentes estados, las fechas se calculan a partir del día en que se ejecuta el script para más facilidad
+-- También hay citas futuras y pasadas para poder probar las reglas de negocio
+-- Programada, más de 24 horas a futuro, por lo que el paciente la puede cancelar (RF-02)
+insert into citas (paciente_id, medico_id, fecha_hora, estado, motivo) values (1, 1, TIMESTAMP(CURDATE() + INTERVAL 3 DAY, '09:00:00'), 'Programada', 'Control de presión arterial');
+-- Programada, menos de 24 horas a futuro, por que el paciente no la puede cancelar (RF-02)
+insert into citas (paciente_id, medico_id, fecha_hora, estado, motivo) values (2, 2, DATE_FORMAT(NOW() + INTERVAL 6 HOUR, '%Y-%m-%d %H:00:00'), 'Programada', 'Revisión pediátrica de seguimiento');
+-- Programada en el pasado, por lo que el médico la puede marcar como Completada (RN-05)
+insert into citas (paciente_id, medico_id, fecha_hora, estado, motivo) values (1, 1, TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:00:00'), 'Programada', 'Dolor de pecho leve');
+-- Completada, hay historial, no se elimina (RN-07)
+insert into citas (paciente_id, medico_id, fecha_hora, estado, motivo) values (1, 2, TIMESTAMP(CURDATE() - INTERVAL 10 DAY, '11:00:00'), 'Completada', 'Consulta general');
+-- Cancelada, por lo que el Admin la puede eliminar (RN-07)
+insert into citas (paciente_id, medico_id, fecha_hora, estado, motivo) values (2, 1, TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '14:00:00'), 'Cancelada', 'Chequeo anual');
+-- Programada a futuro de otro paciente con el fin de poder probar que un paciente no ve ni cancela citas ajenas (403)
+insert into citas (paciente_id, medico_id, fecha_hora, estado, motivo) values (2, 1, TIMESTAMP(CURDATE() + INTERVAL 7 DAY, '10:00:00'), 'Programada', 'Electrocardiograma');

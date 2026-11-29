@@ -55,14 +55,16 @@ CREATE TABLE citas (
     medico_id INT NOT NULL,
     fecha_hora DATETIME NOT NULL,
     estado ENUM('Programada', 'Completada', 'Cancelada') DEFAULT 'Programada',
-    motivo TEXT,
+    motivo VARCHAR(500),
     -- 1 solo cuando la cita está Programada; NULL en otro caso (UNIQUE admite varios NULL),
     -- así un horario cancelado o completado puede volver a agendarse
     slot_activo TINYINT GENERATED ALWAYS AS (IF(estado = 'Programada', 1, NULL)) STORED,
     FOREIGN KEY (paciente_id) REFERENCES pacientes(id),
     FOREIGN KEY (medico_id) REFERENCES medicos(id),
     -- evita dos citas programadas del mismo médico a la misma hora (incluso con peticiones simultáneas)
-    UNIQUE KEY uq_cita_medico_horario (medico_id, fecha_hora, slot_activo)
+    UNIQUE KEY uq_cita_medico_horario (medico_id, fecha_hora, slot_activo),
+    -- evita dos citas programadas del mismo paciente a la misma hora (RN-03)
+    UNIQUE KEY uq_cita_paciente_horario (paciente_id, fecha_hora, slot_activo)
 );
 
 -- Procedimiento Almacenado: Agendar Cita con validación
@@ -71,7 +73,7 @@ CREATE PROCEDURE sp_crear_cita(
     IN p_paciente_id INT,
     IN p_medico_id INT,
     IN p_fecha_hora DATETIME,
-    IN p_motivo TEXT,
+    IN p_motivo VARCHAR(500),
     OUT p_resultado VARCHAR(100)
 )
 BEGIN
@@ -87,6 +89,18 @@ BEGIN
     IF v_existe > 0 THEN
         SET p_resultado = 'Error: El médico ya tiene una cita en ese horario.';
     ELSE
+    
+        -- Verificar que el paciente no tenga otra cita en esa hora exacta (RN-03)
+        SELECT COUNT(*) INTO v_existe
+        FROM citas
+        WHERE paciente_id = p_paciente_id
+            AND fecha_hora = p_fecha_hora
+            AND estado = 'Programada';
+    END IF;
+
+    IF v_existe > 0 AND p_resultado IS NULL THEN
+        SET p_resultado = 'Error: El paciente ya tiene una cita en ese horario.';
+    ELSEIF p_resultado IS NULL THEN
         INSERT INTO citas (paciente_id, medico_id, fecha_hora, motivo)
         VALUES (p_paciente_id, p_medico_id, p_fecha_hora, p_motivo);
         SET p_resultado = 'Cita agendada exitosamente.';

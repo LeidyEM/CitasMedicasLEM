@@ -46,6 +46,8 @@ final class CitasValidatorTest extends TestCase
             'impossible date' => ['fecha_hora', '2026-02-30 10:00:00'],
             'non-text reason' => ['motivo', 123],
             'unsupported field' => ['id', 1],
+            'past date' => ['fecha_hora', '2020-01-01 10:00:00'],
+            'reason longer than 500 characters' => ['motivo', str_repeat('a', 501)],  
         ];
     }
 
@@ -65,6 +67,53 @@ final class CitasValidatorTest extends TestCase
 
         self::assertArrayHasKey('id', $errors);
         self::assertArrayHasKey('body', $errors);
+    }
+
+    public function testRejectsAnUpdateWithAPastDate(): void
+    {
+        self::assertArrayHasKey('fecha_hora', $this->validator->validateUpdate(['fecha_hora' => '2020-01-01 10:00:00']));
+    }
+
+    public function testRejectsAnUpdateWithAReasonLongerThan500Characters(): void
+    {
+        self::assertArrayHasKey('motivo', $this->validator->validateUpdate(['motivo' => str_repeat('a', 501)]));
+    }
+
+    #[DataProvider('validStatusProvider')]
+    public function testAcceptsAValidStatus(string $status): void
+    {
+        self::assertSame([], $this->validator->validateEstado(['estado' => $status]));
+    }
+
+    public static function validStatusProvider(): array
+    {
+        return [
+            'completed' => ['Completada'],
+            'cancelled' => ['Cancelada'],
+        ];
+    }
+
+    #[DataProvider('invalidStatusProvider')]
+    public function testRejectsInvalidStatuses(mixed $status): void
+    {
+        self::assertArrayHasKey('estado', $this->validator->validateEstado(['estado' => $status]));
+    }
+
+    public static function invalidStatusProvider(): array
+    {
+        return [
+            'scheduled' => ['Programada'],
+            'unknown status' => ['Atendida'],
+            'empty status' => [''],
+            'missing status' => [null],
+        ];
+    }
+
+    public function testRejectsUnsupportedFieldsWhenChangingStatus(): void
+    {
+        $errors = $this->validator->validateEstado(['estado' => 'Completada', 'motivo' => 'Otro']);
+
+        self::assertArrayHasKey('motivo', $errors);
     }
 
     public function testAcceptsAValidPositiveId(): void
@@ -94,7 +143,8 @@ final class CitasValidatorTest extends TestCase
         return [
             'paciente_id' => 1,
             'medico_id' => 2,
-            'fecha_hora' => '2026-10-15 10:00:00',
+            // Siempre en el futuro para cumplir RN-01
+            'fecha_hora' => (new \DateTimeImmutable('+1 day'))->format('Y-m-d 10:00:00'),
             'motivo' => 'Consulta general',
         ];
     }

@@ -157,14 +157,48 @@ export class PacienteComponent implements OnInit {
 
     this.srvPaciente.buscarPorId(id);
   }
-  onInfo(paciente: number) {
 
-    console.log('Ver paciente:', paciente);
+  onInfo(paciente: number) {
+    const datos = this.dataSource().find((fila) => fila.id === paciente);
+    if (datos === undefined) {
+      return;
+    }
+    this.alertar('info',
+      `Cédula: ${datos.cedula} | Nombre: ${datos.nombre_completo} | ` +
+      `Fecha de nacimiento: ${datos.fecha_nacimiento} | Teléfono: ${datos.telefono ?? 'No registrado'}`,
+      ' Aceptar ');
   }
+  
   onDelete(paciente: number) {
-    // Implementar la lógica para eliminar el paciente
-    console.log('Eliminar paciente:', paciente);
+    const dialogRef = this.dialog.open(DialogoGeneral, {
+      width: '30vw',
+      maxWidth: '20rem',
+      data: {
+        icono: 'warning',
+        texto: '¿Desea eliminar el paciente? Esta acción no se puede deshacer.',
+        textoAceptar: ' Eliminar ',
+        textoCancelar: ' Cancelar '
+      }
+    });
+    dialogRef.afterClosed().subscribe((confirmado) => {
+      if (confirmado !== true) {
+        return;
+      }
+
+      this.srvPaciente.eliminar(paciente).subscribe({
+        complete: () => {
+          this.resetearFiltro();
+          this.alertar('check', 'Paciente eliminado', ' Aceptar ');
+        },
+        error: (error) => {
+          // ej. 409 si el paciente tiene citas asignadas
+          this.alertar('error', error.error?.error ?? 'No se pudo eliminar el paciente', ' Aceptar ');
+        },
+      });
+    });
   }
+
+
   onResetPassw(paciente: number) {
     // Implementar la lógica para restablecer la contraseña del paciente
     console.log('Restablecer contraseña del paciente:', paciente);

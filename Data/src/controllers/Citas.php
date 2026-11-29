@@ -38,7 +38,7 @@ class Citas
             $message = (string) ($result->resultado ?? '');
         } catch (QueryException $exception) {
             if ($this->esDuplicado($exception)) {
-                return $this->json($response, ['error' => 'El médico ya tiene una cita programada en ese horario.'], 409);
+                return $this->json($response, ['error' => $this->mensajeDuplicado($exception)], 409);
             }
             return $this->json($response, [
                 'error' => 'No fue posible agendar la cita. Verifique que el paciente y el médico existan.',
@@ -203,15 +203,20 @@ class Citas
             return $this->json($response, ['error' => 'Cita no encontrada.'], 404);
         }
 
+        // RN-04, solo las citas Programada se pueden modificar
+        if ($cita->estado !== 'Programada') {
+            return $this->json($response, ['error' => 'Solo se pueden modificar citas en estado Programada.'], 409);
+        }
+
         $data = $request->getParsedBody();
         $data = is_array($data) ? $data : [];
         $changes = array_intersect_key($data, array_flip(['paciente_id', 'medico_id', 'fecha_hora', 'motivo']));
 
         $updatedDoctorId = $changes['medico_id'] ?? $cita->medico_id;
+        $updatedPatientId = $changes['paciente_id'] ?? $cita->paciente_id;
         $updatedDateTime = $changes['fecha_hora'] ?? $cita->fecha_hora;
         if (
-            $cita->estado === 'Programada'
-            && CitasModel::query()
+            CitasModel::query()
                 ->where('medico_id', $updatedDoctorId)
                 ->where('fecha_hora', $updatedDateTime)
                 ->where('estado', 'Programada')
@@ -221,12 +226,24 @@ class Citas
             return $this->json($response, ['error' => 'El médico ya tiene una cita programada en ese horario.'], 409);
         }
 
+        // RN-03, un paciente no puede tener dos citas programadas a la misma hora
+        if (
+            CitasModel::query()
+                ->where('paciente_id', $updatedPatientId)
+                ->where('fecha_hora', $updatedDateTime)
+                ->where('estado', 'Programada')
+                ->where('id', '<>', $cita->id)
+                ->exists()
+        ) {
+            return $this->json($response, ['error' => 'El paciente ya tiene una cita programada en ese horario.'], 409);
+        }
+
         try {
             $cita->fill($changes);
             $cita->save();
         } catch (QueryException $exception) {
             if ($this->esDuplicado($exception)) {
-                return $this->json($response, ['error' => 'El médico ya tiene una cita programada en ese horario.'], 409);
+                return $this->json($response, ['error' => $this->mensajeDuplicado($exception)], 409);
             }
             return $this->json($response, [
                 'error' => 'No fue posible actualizar la cita. Verifique que el paciente y el médico existan.',
@@ -236,7 +253,6 @@ class Citas
         return $this->json($response, ['data' => $cita->toArray()], 200);
     }
 
-
     public function cancel(Request $request, Response $response, array $args): Response
     {
         $this->container->get('eloquent');
@@ -245,7 +261,7 @@ class Citas
             return $this->json($response, ['error' => 'Cita no encontrada.'], 404);
         }
 
-        // RN-04: solo las citas Programada se pueden cancelar
+        // RN-04, solo las citas Programada se pueden cancelar
         if ($cita->estado !== 'Programada') {
             return $this->json($response, ['error' => 'Solo se pueden cancelar citas en estado Programada.'], 409);
         }
@@ -312,6 +328,15 @@ class Citas
         return (int) ($exception->errorInfo[1] ?? 0) === 1062;
     }
 
+    // Indica cuál índice único se violó, el del paciente (RN-03) o el del médico (RN-02)
+    private function mensajeDuplicado(QueryException $exception): string
+    {
+        $message = (string) ($exception->errorInfo[2] ?? '');
+        if (str_contains($message, 'uq_cita_paciente_horario')) {
+            return 'El paciente ya tiene una cita programada en ese horario.';
+        }
+        return 'El médico ya tiene una cita programada en ese horario.';
+    }
 
     private function json(Response $response, array $payload, int $status): Response
     {

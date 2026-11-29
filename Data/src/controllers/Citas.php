@@ -13,7 +13,6 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 class Citas
 {
     
-
     public function __construct(private ContainerInterface $container)   {  }
 
     public function create(Request $request, Response $response, array $args): Response
@@ -76,6 +75,77 @@ class Citas
         );
         $status = sizeOf($citas) > 0 ? 200 : 404;
         return $this->json($response, ['data' => $citas], $status);
+    }
+
+    public function filter(Request $request, Response $response, array $args): Response
+    {
+        $this->container->get('eloquent');
+
+        $offset = filter_var($args['offset'] ?? 0, FILTER_VALIDATE_INT);
+        $limit = filter_var($args['limit'] ?? 20, FILTER_VALIDATE_INT);
+
+        if ($offset === false || $offset < 0 || $limit === false || $limit < 1 || $limit > 100) {
+            return $this->json($response, [
+                'error' => 'El offset debe ser mayor o igual a 0 y el límite debe estar entre 1 y 100.',
+            ], 422);
+        }
+
+        $params = $request->getQueryParams();
+        $status = trim((string) ($params['estado'] ?? ''));
+        $doctorId = trim((string) ($params['medico_id'] ?? ''));
+        $patientId = trim((string) ($params['paciente_id'] ?? ''));
+        $dateFrom = trim((string) ($params['fecha_desde'] ?? ''));
+        $dateTo = trim((string) ($params['fecha_hasta'] ?? ''));
+
+        $query = CitasModel::query()
+            ->select([
+                'citas.id',
+                'citas.paciente_id',
+                'pacientes.nombre_completo as paciente_nombre',
+                'citas.medico_id',
+                'medicos.nombre_completo as medico_nombre',
+                'especialidades.nombre as especialidad_nombre',
+                'citas.fecha_hora',
+                'citas.estado',
+                'citas.motivo',
+            ])
+            ->join('pacientes', 'citas.paciente_id', '=', 'pacientes.id')
+            ->join('medicos', 'citas.medico_id', '=', 'medicos.id')
+            ->join('especialidades', 'medicos.especialidad_id', '=', 'especialidades.id');
+
+        if ($status !== '') {
+            $query->where('citas.estado', $status);
+        }
+        if ($doctorId !== '') {
+            $query->where('citas.medico_id', $doctorId);
+        }
+        if ($patientId !== '') {
+            $query->where('citas.paciente_id', $patientId);
+        }
+        if ($dateFrom !== '') {
+            $query->whereDate('citas.fecha_hora', '>=', $dateFrom);
+        }
+        if ($dateTo !== '') {
+            $query->whereDate('citas.fecha_hora', '<=', $dateTo);
+        }
+
+        $total = (clone $query)->count('citas.id');
+
+        $citas = $query
+            ->orderBy('citas.fecha_hora', 'desc')
+            ->offset($offset)
+            ->limit($limit)
+            ->get()
+            ->toArray();
+
+        return $this->json($response, [
+            'data' => $citas,
+            'pagination' => [
+                'offset' => $offset,
+                'limit' => $limit,
+                'total' => $total,
+            ],
+        ], 200);
     }
 
     public function update(Request $request, Response $response, array $args): Response

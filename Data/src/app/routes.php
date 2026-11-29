@@ -38,6 +38,7 @@ $app->group('/api', function(RouteCollectorProxy $api) {
         $endpoint->delete('/{id}', Paciente::class . ':delete');
     });
     $api->group('/citas', function(RouteCollectorProxy $endpoint) {
+        $endpoint->get('/filter/{offset}/{limit}', Citas::class . ':filter');
         $endpoint->get('/paciente/{id}', Citas::class . ':readPaciente');
         $endpoint->get('/medico/{id}', Citas::class . ':readMedico');
         $endpoint->post('', Citas::class . ':create');

@@ -112,6 +112,55 @@ final class Citas
         }
     }
 
+    public function cancel(Request $request, Response $response, array $args): Response
+    {
+        $id = $args['id'] ?? null;
+        $idErrors = (new CitasValidator())->validateId($id);
+        if ($idErrors !== []) {
+            return $this->json($response, ['errors' => $idErrors], 422);
+        }
+
+        $token = (array) $request->getAttribute('token', []);
+        $userId = (int) ($token['sub'] ?? 0);
+        $rolId = (int) ($token['rol_id'] ?? 0);   
+
+        try {
+            $dataService = $this->container->get(DataService::class);
+
+            // Se consulta la cita para verificar el dueño y la fecha
+            $upstream = $dataService->get('citas/' . rawurlencode((string) $id));
+            if ($upstream->getStatusCode() !== 200) {
+                return $this->proxyResponse($response, $upstream);
+            }
+            $cita = json_decode((string) $upstream->getBody(), true)['data'] ?? [];
+
+            if ($rolId === 3) {
+                // CA-4, un paciente solo puede cancelar sus propias citas
+                if ((int) ($cita['paciente_usuario_id'] ?? 0) !== $userId) {
+                    return $this->json($response, ['error' => 'No puede cancelar una cita de otro paciente.'], 403);
+                }  
+
+                // CA-2, el paciente cancela con la anticipación mínima configurada en el .env
+                $horasMinimas = $this->container->get('config')->horas_min_cancelacion;
+                $horasRestantes = (strtotime((string) ($cita['fecha_hora'] ?? '')) - time()) / 3600;
+                if ($horasRestantes < $horasMinimas) {
+                    return $this->json($response, [
+                        'error' => "Solo puede cancelar una cita con al menos {$horasMinimas} horas de anticipación.",
+                    ], 403);
+                }
+            }
+
+            // CA-3, el Admin cancela sin restricción de anticipación
+            // RN-04, se valida en Data
+            $upstream = $dataService->patch('citas/cancel/' . rawurlencode((string) $id));
+            return $this->proxyResponse($response, $upstream);
+        } catch (ConnectException) {
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
+        } catch (RequestException) {
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
+        }
+    }
+
     private function readById(Response $response, mixed $id, string $field, string $path): Response
     {
         $errors = (new CitasValidator())->validateId($id, $field);

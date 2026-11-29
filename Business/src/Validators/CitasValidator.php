@@ -31,19 +31,25 @@ final class CitasValidator
                 $errors[$field] = 'Debe ser un entero positivo.';
             }
         }
-
+    
         if (!$this->isValidDateTime($data['fecha_hora'] ?? null)) {
             $errors['fecha_hora'] = 'Debe tener el formato Y-m-d H:i:s.';
+        } elseif ($this->isPastDateTime($data['fecha_hora'])) {
+            // RN-01, no se puede crear una cita en el pasado
+            $errors['fecha_hora'] = 'La fecha y hora de la cita no puede estar en el pasado.';
         }
 
         if (array_key_exists('motivo', $data) && $data['motivo'] !== null && !is_string($data['motivo'])) {
             $errors['motivo'] = 'El motivo debe ser texto o null.';
+        } elseif (isset($data['motivo']) && mb_strlen(trim($data['motivo'])) > 500) {
+            // RN-06, el motivo es opcional y tiene un máximo de 500 caracteres
+            $errors['motivo'] = 'El motivo debe tener máximo 500 caracteres.';
         }
 
         return $errors;
     }
 
-    public function validateUpdate(array $data): array
+   public function validateUpdate(array $data): array
     {
         $allowedFields = ['paciente_id', 'medico_id', 'fecha_hora', 'motivo'];
         $errors = [];
@@ -69,10 +75,32 @@ final class CitasValidator
 
         if (array_key_exists('fecha_hora', $data) && !$this->isValidDateTime($data['fecha_hora'])) {
             $errors['fecha_hora'] = 'Debe tener el formato Y-m-d H:i:s.';
+        } elseif (array_key_exists('fecha_hora', $data) && $this->isPastDateTime($data['fecha_hora'])) {
+            // RN-01, no se puede reprogramar una cita al pasado
+            $errors['fecha_hora'] = 'La fecha y hora de la cita no puede estar en el pasado.';
         }
 
         if (array_key_exists('motivo', $data) && $data['motivo'] !== null && !is_string($data['motivo'])) {
             $errors['motivo'] = 'El motivo debe ser texto o null.';
+        } elseif (isset($data['motivo']) && mb_strlen(trim($data['motivo'])) > 500) {
+            // RN-06, el motivo es opcional y tiene un máximo de 500 caracteres
+            $errors['motivo'] = 'El motivo debe tener máximo 500 caracteres.';
+        }
+
+        return $errors;
+    }
+
+   public function validateEstado(array $data): array
+    {
+        $errors = [];
+        $allowedFields = ['estado'];
+
+        foreach (array_diff(array_keys($data), $allowedFields) as $field) {
+            $errors[$field] = 'Este campo no se puede enviar al cambiar el estado de una cita.';
+        }
+
+        if (!in_array($data['estado'] ?? null, ['Completada', 'Cancelada'], true)) {
+            $errors['estado'] = 'El estado debe ser Completada o Cancelada.';
         }
 
         return $errors;
@@ -91,5 +119,12 @@ final class CitasValidator
         return $parsedDateTime !== false
             && ($dateErrors === false || ($dateErrors['warning_count'] === 0 && $dateErrors['error_count'] === 0))
             && $parsedDateTime->format('Y-m-d H:i:s') === $dateTime;
+    }
+
+    private function isPastDateTime(string $value): bool
+    {
+        $parsedDateTime = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', trim($value));
+
+        return $parsedDateTime < new \DateTimeImmutable();
     }
 }

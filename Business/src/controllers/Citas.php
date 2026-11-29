@@ -231,6 +231,39 @@ final class Citas
         } catch (RequestException) {
             return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
         }
+    }  
+    
+    public function delete(Request $request, Response $response, array $args): Response
+    {
+        $id = $args['id'] ?? null;
+        $idErrors = (new CitasValidator())->validateId($id);
+        if ($idErrors !== []) {
+            return $this->json($response, ['errors' => $idErrors], 422);
+        }
+        
+        try {
+            $dataService = $this->container->get(DataService::class);
+
+            // Se consulta la cita para verificar su estado
+            $upstream = $dataService->get('citas/' . rawurlencode((string) $id));
+            if ($upstream->getStatusCode() !== 200) {
+                return $this->proxyResponse($response, $upstream);
+            }
+            $cita = json_decode((string) $upstream->getBody(), true)['data'] ?? [];
+
+            // RN-07, solo se eliminan citas Cancelada
+            // Las citas Completada forman parte del historial
+            if (($cita['estado'] ?? '') !== 'Cancelada') {
+                return $this->json($response, ['error' => 'Solo se pueden eliminar citas en estado Cancelada.'], 409);
+            }
+            
+            $upstream = $dataService->delete('citas/' . rawurlencode((string) $id));
+            return $this->proxyResponse($response, $upstream);
+        } catch (ConnectException) {
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
+        } catch (RequestException) {
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
+        }
     }            
 
     private function readById(Response $response, mixed $id, string $field, string $path): Response

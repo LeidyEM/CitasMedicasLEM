@@ -66,4 +66,32 @@ final class PacienteValidator {
 
         return $errores;
     }
+
+    public function validateUpdate(array $data): array {
+        $errores = [];
+        // La cédula, el username y la contraseña no se modifican desde aquí
+        $camposPermitidos = ['nombre_completo', 'fecha_nacimiento', 'telefono'];
+
+        if (array_intersect(array_keys($data), $camposPermitidos) === []) {
+            $errores['body'] = 'Debe indicar al menos un campo válido para actualizar.';
+        }
+
+        foreach ($this->reglas() as $campo => $config) {
+            if (!in_array($campo, $camposPermitidos, true) || !array_key_exists($campo, $data)) {
+                continue; // Solo se validan los campos que se envían
+            }
+            $valor = $data[$campo];
+            $regla = $config['regla'];
+            $mensaje = $config['mensaje'];
+            if ($campo === 'telefono' && ($valor === null || $valor === "")) {
+                continue; // Permitir que el campo teléfono sea opcional
+            }
+            if ($regla->validate($valor)->hasFailed()) {
+                $errores[$campo] = $mensaje;
+            }
+        }
+
+        return $errores;
+    }
+
 }

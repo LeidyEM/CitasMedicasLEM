@@ -4,6 +4,8 @@
 1. Copiar `Data/.env.example` a `Data/.env` y `Business/.env.example` a `Business/.env`.
 2. Copiar `db_password.txt.example` a `db_password.txt` y usar la misma contraseña en `DB_PASSW` de `Data/.env`.
 3. Ejecutar `docker compose up --build` (si existe la carpeta `mysql/`, borrarla antes para que se ejecute `scripts.sql`).
+4. En otra terminal, dentro de `Presentation`, ejecutar `pnpm install` y luego `pnpm start`.
+5. Abrir `http://localhost:4200` e iniciar sesión con uno de los usuarios de prueba (abajo se pueden observar los usuarios de prueba).
 
 ## Usuarios de prueba para el proyecto
 | Usuario | Contraseña | Rol |

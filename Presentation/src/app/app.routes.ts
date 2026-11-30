@@ -14,12 +14,12 @@ export const routes: Routes = [
         .then(m => m.Login)
     },
     { path: 'medico',
-        canActivate: [authGuard], data: {roles: [Roles.Admin]},  //Solo admin (el backend solo le permite a él crear/editar médicos)
+        canActivate: [authGuard], data: {roles: [Roles.Admin]},  //Solo para el admin (el backend solo le permite a él crear/editar médicos)
         loadComponent: () => import('./components/medico-component/medico-component')
         .then(m => m.MedicoComponent)
     },
     { path: 'paciente',
-        canActivate: [authGuard], data: {roles: [Roles.Admin]},  //Solo admin (RF-04: solo el Admin gestiona pacientes)
+        canActivate: [authGuard], data: {roles: [Roles.Admin]},  //Solo para el admin (RF-04, solo el Admin gestiona pacientes)
         loadComponent: () => import('./components/paciente-component/paciente-component')
         .then(m => m.PacienteComponent)
     },    
@@ -27,6 +27,11 @@ export const routes: Routes = [
         canActivate: [authGuard], data: {roles: [Roles.Admin, Roles.Medico, Roles.Paciente]},  //Todos los roles (cada uno ve sus citas)
         loadComponent: () => import('./components/citas-component/citas-component')
         .then(m => m.CitasComponent)
+    },
+    { path: 'admin',
+        canActivate: [authGuard], data: {roles: [Roles.Admin]},  //Solo para el admin (RF-03, CA-6)
+        loadComponent: () => import('./components/admin-component/admin-component')
+        .then(m => m.AdminComponent)
     },
     { path: '403', loadComponent: () => import ('./components/error403-component/error403-component')
         .then(m => m.Error403Component)

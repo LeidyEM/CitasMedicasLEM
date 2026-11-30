@@ -37,6 +37,13 @@ $app->group('/api', function(RouteCollectorProxy $api) {
         $endpoint->put('/{id}', Paciente::class . ':update');
         $endpoint->delete('/{id}', Paciente::class . ':delete');
     });
+    $api->group('/administradores', function(RouteCollectorProxy $endpoint) {
+        $endpoint->get('[/{id}]', Administrador::class . ':read');
+        $endpoint->get('/filter/{offset}/{limit}', Administrador::class . ':filter');
+        $endpoint->post('', Administrador::class . ':create');
+        $endpoint->put('/{id}', Administrador::class . ':update');
+        $endpoint->delete('/{id}', Administrador::class . ':delete');
+    });
     $api->group('/citas', function(RouteCollectorProxy $endpoint) {
         $endpoint->get('/filter/{offset}/{limit}', Citas::class . ':filter');
         $endpoint->get('/mis-citas/{usuario_id}', Citas::class . ':readMisCitas');

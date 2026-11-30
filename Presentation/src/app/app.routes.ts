@@ -23,6 +23,11 @@ export const routes: Routes = [
         loadComponent: () => import('./components/paciente-component/paciente-component')
         .then(m => m.PacienteComponent)
     },    
+    { path: 'cita',
+        canActivate: [authGuard], data: {roles: [Roles.Admin, Roles.Medico, Roles.Paciente]},  //Todos los roles (cada uno ve sus citas)
+        loadComponent: () => import('./components/citas-component/citas-component')
+        .then(m => m.CitasComponent)
+    },
     { path: '403', loadComponent: () => import ('./components/error403-component/error403-component')
         .then(m => m.Error403Component)
     },

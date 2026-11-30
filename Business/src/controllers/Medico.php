@@ -81,22 +81,6 @@ class Medico {
 
     public function update(Request $request, Response $response, array $args): Response {
         try {
-            $dataService = $this->container->get(DataService::class);
-            $body = (string) $request->getBody();
-            $upstream = $dataService->put('medicos/' . rawurlencode($args['id']), $body);
-
-            return $this->proxy($response, $upstream);
-
-        } catch (ConnectException){
-            return $this->json($response, ['error' => 'El servicio de datos no está disponible'], 502);
-        }
-        catch (RequestException){
-            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos'], 502);
-        }
-    }
-
-    public function update(Request $request, Response $response, array $args): Response {
-        try {
             $request->getBody()->rewind();
             $body = (string) $request->getBody();
 
@@ -115,6 +99,22 @@ class Medico {
 
             $dataService = $this->container->get(DataService::class);
             $upstream = $dataService->put('medicos/' . rawurlencode($args['id']), json_encode($cambios, JSON_THROW_ON_ERROR));
+            return $this->proxy($response, $upstream);
+
+        } catch (ConnectException){
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible'], 502);
+        }
+        catch (RequestException){
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos'], 502);
+        }
+    }
+
+    public function delete(Request $request, Response $response, array $args): Response {
+        try {
+            $dataService = $this->container->get(DataService::class);
+            
+            $upstream = $dataService->delete('medicos/' . rawurlencode($args['id']));
+
             return $this->proxy($response, $upstream);
 
         } catch (ConnectException){

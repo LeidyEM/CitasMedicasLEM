@@ -1,1 +1,156 @@
-<p>citas-component works!</p>
+<mat-card class="bg-black" appearance="outlined">
+<div class="p-6 bg-white border-4 border-gray-200 rounded-lg shadow-sm">
+  <mat-card-header class="bg-gray-200 h-13 justify-center">
+    <mat-card-title class="font-extrabold! text-[1.5rem]!">{{ esAdmin ? 'Gestión de Citas' : 'Mis Citas' }}</mat-card-title>
+  </mat-card-header>
+  <mat-card-content class="relative overflow-x-auto shadow-sm sm:rounded-lg">
+    @if (esAdmin) {
+      <mat-expansion-panel [expanded]="panelFilterState()" hideToggle (opened)="panelFilterState.set(true)" 
+        (closed)="panelFilterState.set(false); onFilterClose();" class="mb-2! mt-2!">
+        <mat-expansion-panel-header>
+          <mat-panel-title> Filtrar - Click para {{panelFilterState() ? 'cerrar' : 'abrir'}} </mat-panel-title>
+        </mat-expansion-panel-header>
+        <mat-panel-description class="flex flex-wrap gap-2"> 
+            <mat-form-field class="example-full-width">
+              <mat-label>Estado</mat-label>
+              <select matNativeControl [formField]="frmFilter.estado" (change)="onFilterChange();">
+                <option value="">Todos</option>
+                <option value="Programada">Programada</option>
+                <option value="Completada">Atendida</option>
+                <option value="Cancelada">Cancelada</option>
+              </select>
+            </mat-form-field>
+
+            <mat-form-field class="example-full-width">
+              <mat-label>Médico</mat-label>
+              <select matNativeControl [formField]="frmFilter.medico_id" (change)="onFilterChange();">
+                <option value="">Todos</option>
+                @for (medico of medicos.value()?.data ?? []; track medico.id) {
+                  <option [value]="medico.id">{{ medico.nombre_completo }}</option>
+                }
+              </select>
+            </mat-form-field>
+
+            <mat-form-field class="example-full-width">
+              <mat-label>Paciente</mat-label>
+              <select matNativeControl [formField]="frmFilter.paciente_id" (change)="onFilterChange();">
+                <option value="">Todos</option>
+                @for (paciente of pacientes.value()?.data ?? []; track paciente.id) {
+                  <option [value]="paciente.id">{{ paciente.nombre_completo }}</option>
+                }
+              </select>
+            </mat-form-field>
+
+            <mat-form-field class="example-full-width">
+              <mat-label>Desde</mat-label>
+              <input matInput type="date" [formField]="frmFilter.fecha_desde" (change)="onFilterChange();">
+            </mat-form-field>
+
+            <mat-form-field class="example-full-width">
+              <mat-label>Hasta</mat-label>
+              <input matInput type="date" [formField]="frmFilter.fecha_hasta" (change)="onFilterChange();">
+            </mat-form-field>
+
+        </mat-panel-description>
+      </mat-expansion-panel>
+    }
+
+    <table mat-table [dataSource]="dataSource()" class="mat-shadow-2">
+
+      <ng-container matColumnDef="id">
+        <th mat-header-cell *matHeaderCellDef> id. </th>
+        <td mat-cell *matCellDef="let cita"> {{cita.id}} </td>
+      </ng-container>
+
+      <ng-container matColumnDef="fecha_hora">
+        <th mat-header-cell *matHeaderCellDef> Fecha y hora </th>
+        <td mat-cell *matCellDef="let cita"> {{cita.fecha_hora}} </td>
+      </ng-container>
+
+      <ng-container matColumnDef="paciente_nombre">
+        <th mat-header-cell *matHeaderCellDef> Paciente </th>
+        <td mat-cell *matCellDef="let cita"> {{cita.paciente_nombre}} </td>
+      </ng-container>
+
+      <ng-container matColumnDef="medico_nombre">
+        <th mat-header-cell *matHeaderCellDef> Médico </th>
+        <td mat-cell *matCellDef="let cita"> {{cita.medico_nombre}} </td>
+      </ng-container>
+
+      <ng-container matColumnDef="especialidad_nombre">
+        <th mat-header-cell *matHeaderCellDef> Especialidad </th>
+        <td mat-cell *matCellDef="let cita"> {{cita.especialidad_nombre}} </td>
+      </ng-container>
+
+      <ng-container matColumnDef="estado">
+        <th mat-header-cell *matHeaderCellDef> Estado </th>
+        <td mat-cell *matCellDef="let cita">
+          <span class="px-2 py-0.5 rounded-lg text-white"
+            [class.bg-blue-700]="cita.estado === 'Programada'"
+            [class.bg-green-700]="cita.estado === 'Completada'"
+            [class.bg-red-700]="cita.estado === 'Cancelada'">
+            {{ etiquetaEstado(cita.estado) }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="motivo">
+        <th mat-header-cell *matHeaderCellDef> Motivo </th>
+        <td mat-cell *matCellDef="let cita"> {{cita.motivo}} </td>
+      </ng-container>
+
+      <!-- Botonera Column -->
+
+      <ng-container matColumnDef="botonera">
+        <th mat-header-cell *matHeaderCellDef style="text-align: center;">
+          @if (esAdmin) {
+            <button (click)="onCreate();"
+              class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-10 py-0.5 dark:bg-blue-600 dark:hover:bg-blue-700 focus:outline-none dark:focus:ring-blue-800 cursor-pointer">
+              <mat-icon class="font-bold!">add</mat-icon>
+            </button>
+          }
+        </th>
+        <td mat-cell *matCellDef="let element">
+          <div class="flex gap-1 justify-center">
+            @if (esAdmin && element.estado === 'Programada') {
+              <button mat-icon-button color="primary" (click)="onEdit(element);"
+                class="flex content-center items-center focus:outline-none text-white bg-yellow-400 hover:bg-yellow-500 focus:ring-4 focus:ring-yellow-300 font-medium rounded-lg text-sm px-2 py-1  dark:focus:ring-yellow-900 cursor-pointer">
+                <mat-icon>edit</mat-icon></button>
+            }
+          </div>
+        </td>
+      </ng-container>   
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+    </table>
+
+    @if (esAdmin) {
+      <mat-paginator
+        [length]="totalCitas()"
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="opcionesPagina"
+        (page)="onPage($event)"
+        showFirstLastButtons
+        aria-label="Seleccionar página de citas">
+      </mat-paginator>
+    }
+
+  </mat-card-content>
+</div>
+  <mat-card-footer class="flex justify-end p-3">
+    @if (esAdmin) {
+      <button matFab extended (click)="toggleFilterPanel()" class="mr-2">
+        {{ panelFilterState() ? 'Ocultar filtro' : 'Filtrar' }}
+        <mat-icon>filter_list</mat-icon></button>
+    }
+    <button matFab extended (click)="onPrint()">Imprimir <mat-icon>printer</mat-icon></button>
+  </mat-card-footer>
+</mat-card>
+
+@if (srvCita.citas.isLoading() || srvCita.misCitas.isLoading()) { <p>Cargando...</p> }
+@if (dataSource().length === 0) { <p>No hay citas para mostrar</p> }
+
+
+    

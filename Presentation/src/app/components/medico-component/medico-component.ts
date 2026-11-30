@@ -14,6 +14,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { form, FormField } from '@angular/forms/signals';
+import { AuthService } from '../../shared/services/auth.service';
+
 type FilterForm = {
   nombre: string;
   especialidad: string;
@@ -42,6 +44,7 @@ export class MedicoComponent implements OnInit {
   srvMedico = inject(MedicoService);
   private readonly srvPrint = inject(PrintService);
   dialog = inject(MatDialog);
+  private readonly srvAuth = inject(AuthService);
   panelFilterState = signal(false);
 
   // Paginación
@@ -178,10 +181,37 @@ export class MedicoComponent implements OnInit {
     // Implementar la lógica para eliminar el cliente
     console.log('Eliminar cliente:', medico);
   }
-  onResetPassw(medico: number) {
-    // Implementar la lógica para restablecer la contraseña del cliente
-    console.log('Restablecer contraseña del cliente:', medico);
+
+  onResetPassw(registro: MedicoModel) {
+    const dialogRef = this.dialog.open(DialogoGeneral, {
+      width: '30vw',
+      maxWidth: '20rem',
+      data: {
+        icono: 'key',
+        texto: '¿Desea resetear la contraseña de este usuario? Se le asignará una contraseña temporal.',
+        textoAceptar: ' Resetear ',
+        textoCancelar: ' Cancelar '
+      }
+    });
+    dialogRef.afterClosed().subscribe((confirmado) => {
+      if (confirmado !== true) {
+        return;
+      }
+
+      // Contraseña temporal de 10 caracteres con letras, número y símbolo
+      const temporal = 'Tmp' + Math.random().toString(36).slice(2, 7) + '#1';
+      this.srvAuth.resetearPassword(registro.usuario_id!, temporal).subscribe({
+        complete: () => {
+          this.alertar('key', `Contraseña temporal asignada: ${temporal}`, ' Aceptar ');
+        },
+        error: (error) => {
+          // ejemplo: 403 si el Admin intenta resetear su propia contraseña
+          this.alertar('error', error.error?.error ?? 'No se pudo resetear la contraseña', ' Aceptar ');
+        },
+      });
+    });
   }
+
   onPrint(): void {
     const columnas = ['Id', 'Nombre', 'Especialidad', 'Licencia', 'Teléfono'];
     const filas = this.dataSource().map((fila) => [

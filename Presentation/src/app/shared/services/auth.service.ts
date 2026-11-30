@@ -129,4 +129,9 @@ export class AuthService {
     return this.http.patch<any>(`${environment.servidor}/usuarios/password`, datos);
   }
 
+  // RF-05, CA-5, el Admin asigna una contraseña temporal a otro usuario
+  public resetearPassword(usuarioId: number, passwordNueva: string) {
+    return this.http.patch<any>(`${environment.servidor}/usuarios/reset-password/${usuarioId}`, { password_nueva: passwordNueva });
+  }  
+
 }

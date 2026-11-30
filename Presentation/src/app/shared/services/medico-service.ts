@@ -65,4 +65,9 @@ export class MedicoService {
       return this.http.post<any>(`${_SERVIDOR}/medicos`, datos);
     }
   }
+
+  eliminar(id: number) {
+    return this.http.delete<any>(`${_SERVIDOR}/medicos/${id}`);
+  }
+  
 }

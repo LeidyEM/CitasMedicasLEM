@@ -173,13 +173,44 @@ export class MedicoComponent implements OnInit {
 
     this.srvMedico.buscarPorId(id);
   }
-  onInfo(medico: number) {
 
-    console.log('Ver cliente:', medico);
+  onInfo(medico: number) {
+    const datos = this.dataSource().find((fila) => fila.id === medico);
+    if (datos === undefined) {
+      return;
+    }
+    this.alertar('info',
+      `Nombre: ${datos.nombre_completo} | Especialidad: ${datos.especialidad_nombre ?? ''} | ` +
+      `Licencia: ${datos.licencia} | Teléfono: ${datos.telefono ?? 'No registrado'}`,
+      ' Aceptar ');
   }
   onDelete(medico: number) {
-    // Implementar la lógica para eliminar el cliente
-    console.log('Eliminar cliente:', medico);
+    const dialogRef = this.dialog.open(DialogoGeneral, {
+      width: '30vw',
+      maxWidth: '20rem',
+      data: {
+        icono: 'warning',
+        texto: '¿Desea eliminar el médico? Esta acción no se puede deshacer.',
+        textoAceptar: ' Eliminar ',
+        textoCancelar: ' Cancelar '
+      }
+    });
+    dialogRef.afterClosed().subscribe((confirmado) => {
+      if (confirmado !== true) {
+        return;
+      }
+
+      this.srvMedico.eliminar(medico).subscribe({
+        complete: () => {
+          this.resetearFiltro();
+          this.alertar('check', 'Médico eliminado', ' Aceptar ');
+        },
+        error: (error) => {
+          // ej. 409 si el médico tiene citas asignadas
+          this.alertar('error', error.error?.error ?? 'No se pudo eliminar el médico', ' Aceptar ');
+        },
+      });
+    });
   }
 
   onResetPassw(registro: MedicoModel) {

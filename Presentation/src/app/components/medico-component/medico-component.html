@@ -75,12 +75,12 @@
           <div class="flex gap-1 justify-center">
             <button (click)="onInfo(element.id);"
               class="flex content-center items-center focus:outline-none text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-2 py-1 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800 cursor-pointer"><mat-icon>info</mat-icon></button>
-            <button mat-icon-button color="primary" (click)="onEdit(element.id);"
+            <button (click)="onEdit(element.id);"
               class="flex content-center items-center focus:outline-none text-white bg-yellow-400 hover:bg-yellow-500 focus:ring-4 focus:ring-yellow-300 font-medium rounded-lg text-sm px-2 py-1  dark:focus:ring-yellow-900 cursor-pointer">
               <mat-icon>edit</mat-icon></button>
             <button aria-label="Example icon button with a delete icon" (click)="onDelete(element.id);"
               class="flex content-center items-center focus:outline-none text-white bg-red-700 hover:bg-red-800 focus:ring-4 focus:ring-red-300 font-medium rounded-lg text-sm px-2 py-1 dark:bg-red-600 dark:hover:bg-red-700 dark:focus:ring-red-800 cursor-pointer "><mat-icon>delete</mat-icon></button>
-            <button mat-icon-button (click)="onResetPassw(element);"
+            <button (click)="onResetPassw(element);"
               class="flex content-center items-center focus:outline-none text-white bg-green-700 hover:bg-green-800 focus:ring-4 focus:ring-green-300 font-medium rounded-lg text-sm px-2 py-1 dark:bg-green-600 dark:hover:bg-green-700 dark:focus:ring-green-800 cursor-pointer"><mat-icon>key</mat-icon></button>
           </div>
         </td>

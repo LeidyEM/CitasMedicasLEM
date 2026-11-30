@@ -188,6 +188,54 @@ export class CitasComponent implements OnInit {
     this.mostrarDialogo('Editar Cita', cita, cita.id);
   }
 
+  // Este pide la confirmación con un dialogo-general y ejecuta la acción
+  // La tabla se actualiza sin recargar (CA-7)
+  private confirmarAccion(mensaje: string, textoAceptar: string, accion: () => any, mensajeExito: string, mensajeFallo: string) {
+    const dialogRef = this.dialog.open(DialogoGeneral, {
+      width: '30vw',
+      maxWidth: '20rem',
+      data: {
+        icono: 'warning',
+        texto: mensaje,
+        textoAceptar: textoAceptar,
+        textoCancelar: ' Volver '
+      }
+    });
+    dialogRef.afterClosed().subscribe((confirmado) => {
+      if (confirmado !== true) {
+        return;
+      }
+
+      accion().subscribe({
+        complete: () => {
+          this.recargar();
+          this.alertar('check', mensajeExito, ' Aceptar ');
+        },
+        error: (error: any) => {
+          this.alertar('error', this.mensajeError(error, mensajeFallo), ' Aceptar ');
+        },
+      });
+    });
+  }
+
+  // RF-02, el Admin o el Paciente dueño cancela una cita Programada
+  onCancel(cita: CitaModel) {
+    this.confirmarAccion('¿Desea cancelar la cita?', ' Cancelar cita ',
+      () => this.srvCita.cancelar(cita.id!), 'Cita cancelada', 'No se pudo cancelar la cita');
+  }  
+
+  // CA-3, el Admin o el Médico dueño marca la cita como atendida (o sea Completada)
+  onCompletar(cita: CitaModel) {
+    this.confirmarAccion('¿Desea marcar la cita como atendida?', ' Marcar atendida ',
+      () => this.srvCita.cambiarEstado(cita.id!, 'Completada'), 'Cita marcada como atendida', 'No se pudo cambiar el estado de la cita');
+  }
+
+  // RN-07, el Admin solo elimina citas Canceladas
+  onDelete(cita: CitaModel) {
+    this.confirmarAccion('¿Desea eliminar la cita? Esta acción no se puede deshacer.', ' Eliminar ',
+      () => this.srvCita.eliminar(cita.id!), 'Cita eliminada', 'No se pudo eliminar la cita');
+  }
+
   onPrint(): void {
     const columnas = ['Id', 'Fecha y hora', 'Paciente', 'Médico', 'Estado', 'Motivo'];
     const filas = this.dataSource().map((fila) => [

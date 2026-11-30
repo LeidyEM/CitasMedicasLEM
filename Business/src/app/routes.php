@@ -27,8 +27,8 @@ $app->group('/api', function(RouteCollectorProxy $api) {
     $api->group('/citas', function(RouteCollectorProxy $endpoint) {
         $endpoint->get('/filter/{offset}/{limit}', Citas::class . ':filter')->add(new RoleMiddleware([1])); //Solo es para el Admin
         $endpoint->get('/mis-citas', Citas::class . ':readMisCitas')->add(new RoleMiddleware([2, 3])); //Para el Médico y el Paciente
-        $endpoint->get('/paciente/{id}', Citas::class . ':readPaciente');
-        $endpoint->get('/medico/{id}', Citas::class . ':readMedico');
+        $endpoint->get('/paciente/{id}', Citas::class . ':readPaciente')->add(new RoleMiddleware([1, 3])); //Admin o el paciente dueño
+        $endpoint->get('/medico/{id}', Citas::class . ':readMedico')->add(new RoleMiddleware([1, 2])); //Admin o el médico dueño
         $endpoint->post('', Citas::class . ':create')->add(new RoleMiddleware([1])); //Solo para el Admin
         $endpoint->put('/{id}', Citas::class . ':update')->add(new RoleMiddleware([1])); //Solo para el Admin
         $endpoint->patch('/cancel/{id}', Citas::class . ':cancel')->add(new RoleMiddleware([1, 3])); // Para el Admin y Paciente dueño (RF-02)

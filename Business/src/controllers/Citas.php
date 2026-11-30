@@ -20,11 +20,19 @@ final class Citas
 
     public function readPaciente(Request $request, Response $response, array $args): Response
     {
+        $sinPermiso = $this->verificarDueno($request, $response, $args['id'] ?? null, 3, 'pacientes/');
+        if ($sinPermiso !== null) {
+            return $sinPermiso;
+        }
         return $this->readById($response, $args['id'] ?? null, 'paciente_id', 'citas/paciente/');
     }
 
     public function readMedico(Request $request, Response $response, array $args): Response
     {
+        $sinPermiso = $this->verificarDueno($request, $response, $args['id'] ?? null, 2, 'medicos/');
+        if ($sinPermiso !== null) {
+            return $sinPermiso;
+        }
         return $this->readById($response, $args['id'] ?? null, 'medico_id', 'citas/medico/');
     }
 
@@ -103,7 +111,19 @@ final class Citas
         $body = json_encode($this->normalize($data), JSON_THROW_ON_ERROR);
 
         try {
-            $upstream = $this->container->get(DataService::class)->put('citas/' . rawurlencode((string) $id), $body);
+            $dataService = $this->container->get(DataService::class);
+
+            // RN-04, solo las citas Programada se pueden modificar
+            $upstream = $dataService->get('citas/' . rawurlencode((string) $id));
+            if ($upstream->getStatusCode() !== 200) {
+                return $this->proxyResponse($response, $upstream);
+            }
+            $cita = json_decode((string) $upstream->getBody(), true)['data'] ?? [];
+            if (($cita['estado'] ?? '') !== 'Programada') {
+                return $this->json($response, ['error' => 'Solo se pueden modificar citas en estado Programada.'], 409);
+            }
+
+            $upstream = $dataService->put('citas/' . rawurlencode((string) $id), $body);
             return $this->proxyResponse($response, $upstream);
         } catch (ConnectException) {
             return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
@@ -282,6 +302,30 @@ final class Citas
             return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
         }
     }
+
+    // Un Médico o Paciente solo consulta sus propias citas, aunque cambie el id en la URL
+    // El Admin puede consultar cualquiera
+    private function verificarDueno(Request $request, Response $response, mixed $id, int $rolDueno, string $path): ?Response
+    {
+        $token = (array) $request->getAttribute('token', []);
+        if ((int) ($token['rol_id'] ?? 0) !== $rolDueno || (new CitasValidator())->validateId($id) !== []) {
+            return null;
+        }
+
+        try {
+            $upstream = $this->container->get(DataService::class)->get($path . rawurlencode((string) $id));
+            $registro = json_decode((string) $upstream->getBody(), true)['data'] ?? null;
+        } catch (ConnectException) {
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
+        } catch (RequestException) {
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
+        }
+        
+        if (!is_array($registro) || (int) ($registro['usuario_id'] ?? 0) !== (int) ($token['sub'] ?? 0)) {
+            return $this->json($response, ['error' => 'No tiene permisos para consultar citas de otro usuario.'], 403);
+        }
+        return null;
+    }       
 
     private function readBody(Request $request): string
     {

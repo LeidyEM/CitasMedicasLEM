@@ -123,4 +123,10 @@ export class AuthService {
     }
     return of(false);
   }
+
+  // RF-05, cambia la contraseña del usuario del token (la ruta está fuera de /auth, CA-7)
+  public cambiarPassword(datos: { password_actual: string; password_nueva: string; password_confirmacion: string }) {
+    return this.http.patch<any>(`${environment.servidor}/usuarios/password`, datos);
+  }
+
 }

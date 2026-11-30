@@ -11,6 +11,12 @@ $app->group('/api', function(RouteCollectorProxy $api) {
         $endpoint->patch('/refresh-session/{id}', Auth::class . ':refreshSession');
     });
     
+    // CA-7, fuera de /api/auth para que JwtAuthentication valide el token
+    $api->group('/usuarios', function(RouteCollectorProxy $endpoint) {
+        $endpoint->patch('/password', Usuario::class . ':updatePassword'); //Todos los roles (usuario del token)
+        $endpoint->patch('/reset-password/{id}', Usuario::class . ':resetPassword')->add(new RoleMiddleware([1])); //Solo Admin
+    });
+
     $api->group('/medicos', function(RouteCollectorProxy $endpoint) {
         $endpoint->get('[/{id}]', Medico::class . ':read');
         $endpoint->get('/filter/{offset}/{limit}', Medico::class . ':filter');

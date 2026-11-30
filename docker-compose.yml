@@ -5,6 +5,7 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_password
       MYSQL_DATABASE: citas_medicas
+      TZ: America/Costa_Rica
     ports:
       - 3307:3306
     volumes:

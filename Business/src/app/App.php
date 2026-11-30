@@ -17,6 +17,9 @@ require __DIR__ . '/../../vendor/autoload.php';
 
 $dotenv = Dotenv\Dotenv::createImmutable('/var/www/html');
 $dotenv->load();
+// Las fechas de las citas se manejan en hora de Costa Rica 
+// (RN-01, RN-05 y RF-02)
+date_default_timezone_set('America/Costa_Rica');
 
 $container = new Container();
 

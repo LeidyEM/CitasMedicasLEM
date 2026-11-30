@@ -7,7 +7,6 @@
 
 ## Usuarios de prueba para el proyecto
 | Usuario | Contraseña | Rol |
-|---|---|---|
 | admin2026 | Admin2026# | Admin |
 | robertochaves | Medico2026# | Médico |
 | danielasoto | Medico2026# | Médico |
@@ -19,7 +18,7 @@
 ### Pacientes (RF-04)
 - La cédula no se modifica al editar un paciente, porque el update de Data no lo permite.
 - El PUT de pacientes en Business no validaba los datos. Se agregó `validateUpdate` en `PacienteValidator`.
-- No se elimina un paciente con citas programadas ni con historial (llave foránea y RN-07); se devuelve con 409.
+- No se elimina un paciente con citas programadas ni con historial (llave foránea y RN-07) y se devuelve con 409.
 
 ### Médicos
 - El PUT de médicos en Business no validaba los datos. Se agregó `validateUpdate` en `MedicoValidator`.
@@ -42,7 +41,7 @@
 - Se agregó el método `patch` a `DataService` para cancelar y cambiar estado.
 
 ### Seguridad por Roles
-- Se creó `RoleMiddleware` en `Business/src/Middleware`. Este responde 403 si el rol del token no está permitido.
+- Se creó `RoleMiddleware` en `Business/src/Middleware`. Este responde con 403 si el rol del token no está permitido.
 - Médicos y Pacientes quedan solo para el rol Admin en el frontend y en Business.
 
 - El Médico solo cambia el estado de sus citas y solo a Completada; si no, este responde con 403.
@@ -68,3 +67,20 @@
 ### Contraseñas (RF-05)
 - Data valida la contraseña actual con `password_verify` y responde con 422 si es incorrecta.
 - Las respuestas de cambio y reseteo solo devuelven un mensaje, nunca la contraseña ni su hash.
+
+- El cambio de contraseña propia (`PATCH /api/usuarios/password`) toma el usuario del token, por eso no recibe id en la URL.
+- Las rutas de contraseñas están en `/api/usuarios` y no en `/api/auth`, para que se valide el token (CA-7).
+- `PasswordValidator` pide al menos 8 caracteres, distinta de la actual y que coincida con la confirmación (CA-2).
+- El reseteo por el Admin genera una contraseña temporal automática y se la muestra para que la entregue al usuario.
+- El Admin no puede resetear su propia contraseña desde los catálogos (403). En este, se debe usar Cambiar contraseña.
+- Data devuelve el `usuario_id` en los listados de médicos y pacientes para poder resetear su contraseña.
+- Cambiar contraseña es una página en `/changePassw` y no un diálogo, porque el menú de usuario ya abría esa ruta.
+
+### Médicos
+- Se completaron eliminar (409 si tiene citas) y ver detalle en `medico-component`, porque los botones existían sin lógica, entonces yo decidí agregarlos.
+- Se corrigió `Business/src/controllers/Medico.php`: tenía el método `update` duplicado y le faltaba `delete`, me equivoqué a la hora de ir haciendo los métodos.
+
+### Correcciones generales
+- Business y Data usan la zona horaria `America/Costa_Rica`, igual que MySQL (`TZ` en docker-compose), para que RN-01, RN-05 y la regla de 24 horas coincidan con la hora del usuario y así si se iba a coordinar con la hora actual de nuestro país.
+- Quité `mat-icon-button` de los botones de acción de las tablas porque Angular Material tapaba sus colores.
+- `angular.json` guarda `"analytics": false`, que agregó Angular CLI al responder que no a compartir datos de uso, esto fue en la terminal, PowerShell.

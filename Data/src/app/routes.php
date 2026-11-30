@@ -22,7 +22,12 @@ $app->group('/api', function(RouteCollectorProxy $api) {
         $endpoint->put('/tkref/{id}', Auth::class . ':updateTokenRef');
         $endpoint->post('/verify_token/{id}', Auth::class . ':verifyToken');
     });
-   
+    
+    $api->group('/usuarios', function(RouteCollectorProxy $endpoint) {
+        $endpoint->patch('/password/{id}', Usuario::class . ':updatePassword');
+        $endpoint->patch('/reset-password/{id}', Usuario::class . ':resetPassword');
+    });
+
     $api->group('/medicos', function(RouteCollectorProxy $endpoint) {
         $endpoint->get('[/{id}]', Medico::class . ':read');
         $endpoint->get('/filter/{offset}/{limit}', Medico::class . ':filter');
